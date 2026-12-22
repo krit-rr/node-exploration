@@ -25,6 +25,14 @@ your note. Strangers on an invite are added in one tap, and a meeting that
 just ended takes a one-line note onto everyone who was there. The Monday
 digest lists the week's meetings too.
 
+### Travel mode
+Say where you will be and Node lists everyone you know there, with the line
+that says how it knows (where you met, a meeting place, a City column, a
+note like "based in Berlin"), their rhythm, and a note ready to send. With
+the calendar connected, trips are read from it: an all-day "Berlin", a
+meeting with an address, "Lunch in Austin". City names and coordinates come
+from [GeoNames](https://www.geonames.org) (CC BY 4.0), kept on the server.
+
 ### Smart Groups
 Automatically organize your contacts based on:
 - Organizations and domains

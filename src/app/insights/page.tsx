@@ -22,6 +22,7 @@ import DigestSettings from '@/components/DigestSettings';
 import HistoryReach from '@/components/HistoryReach';
 import MeetingsCard from '@/components/MeetingsCard';
 import MeetingPrep from '@/components/MeetingPrep';
+import TravelMode from '@/components/TravelMode';
 import AskNetwork from '@/components/AskNetwork';
 import OnThisDay from '@/components/OnThisDay';
 import RehearsalCard from '@/components/RehearsalCard';
@@ -195,6 +196,9 @@ export default function InsightsPage() {
                   onContactAdded={contact => writeContacts([...contacts.filter(c => c.email.toLowerCase() !== contact.email.toLowerCase()), contact])}
                   onContactsChanged={writeContacts}
                 />
+              </ErrorBoundary>
+              <ErrorBoundary label="TravelMode">
+                <TravelMode contacts={contacts} priorityEmails={priorityEmails} onGroupCreate={createGroupFromInsight} />
               </ErrorBoundary>
               <ErrorBoundary label="ReconnectRail">
                 <div ref={railRef} className="scroll-mt-6" />

@@ -143,6 +143,13 @@ const MEETINGS = [
   { title: 'Data pipeline review', daysAgo: 48, mine: false, location: 'Northbeam office, London',
     people: ['jordan.lee@northbeam.co', 'sofia.marino@northbeam.co', 'dev.patel@northbeam.co'] },
 ];
+// Places, for travel mode: a note that says where someone is based, and a
+// City column. Meeting locations above place the rest.
+const omar = rows.find(r => r.email === 'omar.haddad@kitefield.ai');
+if (omar) omar.notes = `${omar.notes} Based in Berlin, flies to SF quarterly.`.trim();
+const jordan = rows.find(r => r.email === 'jordan.lee@northbeam.co');
+if (jordan) jordan.custom_fields = [...jordan.custom_fields, { id: 'custom_city', label: 'City', value: 'London' }];
+
 for (const meeting of MEETINGS) {
   for (const email of meeting.people) {
     const row = rows.find(r => r.email === email);

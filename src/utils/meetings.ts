@@ -79,6 +79,8 @@ export const UPCOMING_DAYS = 14;
 export const JUST_ENDED_HOURS = 24;
 /** Meetings the prep view keeps, soonest first. */
 export const MAX_UPCOMING = 20;
+/** How far ahead the calendar is read for trips; the prep view still shows two weeks. */
+export const TRIP_HORIZON_DAYS = 45;
 /** Of a recurring series, one instance per week counts; a daily standup is one rhythm, not five touches. */
 export const SERIES_THINNING_DAYS = 6;
 
@@ -236,9 +238,9 @@ export function upcomingMeetings(
   return meetings.sort((a, b) => time(a.start) - time(b.start)).slice(0, limit);
 }
 
-/** The window the prep view reads: the last day and the next two weeks. */
-export function upcomingWindow(now = Date.now()): { from: number; to: number } {
-  return { from: now - JUST_ENDED_HOURS * 60 * 60 * 1000, to: now + UPCOMING_DAYS * DAY_MS };
+/** The window the upcoming route reads: the last day, and ahead far enough for trips. */
+export function tripWindow(now = Date.now()): { from: number; to: number } {
+  return { from: now - JUST_ENDED_HOURS * 60 * 60 * 1000, to: now + TRIP_HORIZON_DAYS * DAY_MS };
 }
 
 /** The window every visit re-reads: the last week, so a meeting is a touch by the next morning. */
