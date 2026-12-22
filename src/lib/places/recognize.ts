@@ -52,7 +52,7 @@ const HOME_COUNTRY_FACTOR = 3;
 const HOME_MIN_MEETINGS = 3;
 
 const CUE_BEFORE = new Set(['in', 'at', 'from', 'to', 'near', 'around', 'outside', 'visiting', 'visit', 'visited', 'trip', 'based', 'lives', 'living', 'moved', 'moving', 'relocated', 'relocating', 'flew', 'flying', 'fly', 'via', 'headquartered', 'located', 'hq', 'office', 'town', 'ex']);
-const CUE_AFTER = new Set(['based', 'office', 'trip', 'team', 'hq', 'summit', 'conference', 'meetup', 'time', 'native']);
+const CUE_AFTER = new Set(['based', 'office', 'trip', 'hq', 'summit', 'conference', 'meetup', 'native']);
 
 const US_STATES: [string, string][] = [
   ['Alabama', 'AL'], ['Alaska', 'AK'], ['Arizona', 'AZ'], ['Arkansas', 'AR'], ['California', 'CA'], ['Colorado', 'CO'], ['Connecticut', 'CT'], ['Delaware', 'DE'],
@@ -281,15 +281,22 @@ export function resolveContactPlaces(inputs: Record<string, ContactPlaceInput>):
     places[id] = { place: toPlace(nearerHome(pick.match, cc)), source: pick.source, evidence: pick.evidence };
   }
 
-  // Home: the city the user's meetings are in most often.
+  // Home: the city the user's meetings are in most often. The same
+  // meeting sits on every attendee's record, so it is counted once, by
+  // its time and place; a meeting with no time counts once per person.
   const meetingCounts = new Map<City, number>();
-  for (const input of Object.values(inputs)) {
-    for (const location of input.meetings ?? []) {
+  const counted = new Set<string>();
+  for (const [id, input] of Object.entries(inputs)) {
+    (input.meetings ?? []).forEach((location, idx) => {
+      const time = input.meetingTimes?.[idx];
+      const key = `${time || id}|${normalizePlace(location)}`;
+      if (counted.has(key)) return;
+      counted.add(key);
       const match = bestPlace(location, 'place');
-      if (!match) continue;
+      if (!match) return;
       const city = nearerHome(match, cc);
       meetingCounts.set(city, (meetingCounts.get(city) ?? 0) + 1);
-    }
+    });
   }
   let home: City | null = null;
   let homeCount = HOME_MIN_MEETINGS - 1;
@@ -301,7 +308,9 @@ export function resolveContactPlaces(inputs: Record<string, ContactPlaceInput>):
  * Trips, from calendar events: a location in any event, the title of an
  * all-day event (people block travel as all-day "Berlin"), and a title
  * that reads like travel ("Lunch in Austin"). Grouped by city, soonest
- * first. Cancelled and declined events do not count.
+ * first. Cancelled and declined events do not count, and nor does an
+ * instance of a recurring series: a weekly "Berlin team sync" is a call,
+ * not six weeks in Berlin.
  */
 export function tripsFromEvents(events: CalendarEvent[]): Trip[] {
   const groups = new Map<City, { from: number; to: number; count: number }>();
@@ -309,7 +318,7 @@ export function tripsFromEvents(events: CalendarEvent[]): Trip[] {
   for (const event of events) {
     if (seen.has(event.id)) continue;
     seen.add(event.id);
-    if (event.cancelled || event.myResponse === 'declined') continue;
+    if (event.cancelled || event.myResponse === 'declined' || event.seriesId) continue;
     const start = new Date(event.start).getTime();
     const end = new Date(event.end).getTime();
     if (Number.isNaN(start) || Number.isNaN(end)) continue;

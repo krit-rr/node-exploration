@@ -35,8 +35,10 @@ export interface ContactPlaceInput {
   /** Values of columns whose label says place: City, Location, Based in. */
   fields?: string[];
   metAt?: string | null;
-  /** Locations of meetings with this person, newest first. */
+  /** Locations of meetings with this person, newest first; a venue repeats when you met there again. */
   meetings?: string[];
+  /** Start times of those meetings, same order, so one meeting with three people is counted once. */
+  meetingTimes?: string[];
   notes?: string | null;
 }
 
@@ -62,11 +64,14 @@ export function placeInputs(contacts: Contact[]): Record<string, ContactPlaceInp
       .slice(0, MAX_FIELDS);
     const seen = new Set<string>();
     const meetings: string[] = [];
+    const meetingTimes: string[] = [];
     for (const i of contact.interactions ?? []) {
       const location = i.channel === 'meeting' && typeof i.location === 'string' ? i.location.trim().slice(0, MAX_FIELD_CHARS) : '';
-      if (!location || seen.has(location)) continue;
-      seen.add(location);
+      const time = typeof i.date === 'string' ? i.date : '';
+      if (!location || seen.has(`${time}|${location}`)) continue;
+      seen.add(`${time}|${location}`);
       meetings.push(location);
+      meetingTimes.push(time);
       if (meetings.length >= MAX_MEETINGS) break;
     }
     const metAt = contact.metAt?.trim().slice(0, MAX_FIELD_CHARS) || undefined;
@@ -75,7 +80,7 @@ export function placeInputs(contacts: Contact[]): Record<string, ContactPlaceInp
     inputs[contact.email.toLowerCase()] = {
       ...(fields.length ? { fields } : {}),
       ...(metAt ? { metAt } : {}),
-      ...(meetings.length ? { meetings } : {}),
+      ...(meetings.length ? { meetings, meetingTimes } : {}),
       ...(notes ? { notes } : {}),
     };
   }
