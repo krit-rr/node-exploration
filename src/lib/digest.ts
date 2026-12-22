@@ -3,6 +3,12 @@ import { cadenceStatus, computeReconnectQueue, type ReconnectCandidate } from '@
 import { firstName } from '@/utils/draft';
 import { digestSubject } from '@/utils/digestSubject';
 import { anniversaryLine, onThisDay } from '@/utils/onThisDay';
+import type { Meeting } from '@/utils/meetings';
+import { contactIndex, meetingWhen } from '@/utils/meetingPrep';
+
+/** Meetings in the week ahead the digest lists, soonest first. */
+const DIGEST_MEETINGS = 5;
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
  * The Monday digest: the going-cold five, one line of context each, in
@@ -51,21 +57,59 @@ function loopLine(candidate: ReconnectCandidate): string | null {
   return change ? `Since you last spoke: ${change.text}` : null;
 }
 
+/** "Tue, Dec 23, 2:00 PM: Pilot kickoff, with Ava Chen and Marcus Webb (new to you: 1)". */
+export function meetingLine(meeting: Meeting, contacts: Map<string, Contact>, now: number, timeZone?: string | null): string {
+  const names: string[] = [];
+  let strangers = 0;
+  for (const person of meeting.people) {
+    const contact = contacts.get(person.email.toLowerCase());
+    if (contact) names.push(contact.name || person.name || person.email);
+    else strangers++;
+  }
+  const shown = names.slice(0, 3);
+  const more = names.length - shown.length;
+  const withText = shown.length === 0
+    ? ''
+    : ` with ${shown.length === 1 ? shown[0] : `${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1]}`}${more > 0 ? ` and ${more} more` : ''}`;
+  const newText = strangers > 0 ? ` (new to you: ${strangers})` : '';
+  return `${meetingWhen(meeting, now, timeZone ?? undefined)}: ${meeting.title}${withText}${newText}`;
+}
+
+/** The meetings of the next seven days, soonest first, from the snapshot the prep view keeps. */
+export function weekMeetings(meetings: Meeting[], now: number): Meeting[] {
+  return meetings
+    .filter(m => {
+      const start = new Date(m.start).getTime();
+      return !Number.isNaN(start) && start >= now && start <= now + WEEK_MS;
+    })
+    .sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime())
+    .slice(0, DIGEST_MEETINGS);
+}
+
 export function buildDigest({
   contacts,
   priorityEmails,
   userName,
   appUrl,
+  meetings = [],
+  timeZone,
   now = Date.now(),
 }: {
   contacts: Contact[];
   priorityEmails?: Set<string>;
   userName?: string | null;
   appUrl?: string | null;
+  /** The meetings ahead, as the prep view last saw them; the week's are listed. */
+  meetings?: Meeting[];
+  timeZone?: string | null;
   now?: number;
 }): Digest {
   const queue = computeReconnectQueue(contacts, { limit: QUEUE_LIMIT, priorityEmails, now });
   const anniversaries = onThisDay(contacts, now).slice(0, 3);
+  const week = weekMeetings(meetings, now);
+  const index = week.length > 0 ? contactIndex(contacts) : new Map<string, Contact>();
+  const meetingLines = week.map(m => meetingLine(m, index, now, timeZone));
+  const insightsLink = appUrl ? `${appUrl.replace(/\/$/, '')}/insights` : null;
   const count = queue.length;
   const shown = queue.slice(0, DIGEST_SIZE);
   const first = firstName(userName ?? '', '');
@@ -109,6 +153,11 @@ export function buildDigest({
   if (anniversaries.length > 0) {
     textLines.push('On this day:', ...anniversaries.map(a => `  ${anniversaryLine(a)}`), '');
   }
+  if (meetingLines.length > 0) {
+    textLines.push('This week you meet:', ...meetingLines.map(l => `  ${l}`));
+    if (insightsLink) textLines.push(`  A card for everyone on each invite: ${insightsLink}`);
+    textLines.push('');
+  }
   textLines.push('You get this every Monday because you asked for it. Turn it off on the Insights page.');
 
   const html =
@@ -122,6 +171,11 @@ export function buildDigest({
         (link ? `<p style="font-size:13px;"><a href="${escapeHtml(link)}" style="color:#4B4BA6;">Draft an opener for any of them in Node</a></p>` : '')) +
     (anniversaries.length > 0
       ? `<p style="margin:16px 0 0 0;color:#374151;font-size:13px;"><span style="font-weight:600;color:#1E1E3F;">On this day.</span> ${anniversaries.map(a => escapeHtml(anniversaryLine(a))).join(' ')}</p>`
+      : '') +
+    (meetingLines.length > 0
+      ? `<p style="margin:16px 0 4px 0;color:#1E1E3F;font-size:13px;font-weight:600;">This week you meet</p>` +
+        `<ul style="margin:0;padding:0 0 0 18px;color:#374151;font-size:13px;">${meetingLines.map(l => `<li style="margin:0 0 4px 0;">${escapeHtml(l)}</li>`).join('')}</ul>` +
+        (insightsLink ? `<p style="margin:6px 0 0 0;font-size:13px;"><a href="${escapeHtml(insightsLink)}" style="color:#4B4BA6;">A card for everyone on each invite</a></p>` : '')
       : '') +
     `<p style="margin:20px 0 0 0;color:#9CA3AF;font-size:12px;">You get this every Monday because you asked for it. Turn it off on the Insights page.</p>` +
     `</div></body></html>`;

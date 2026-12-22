@@ -2,6 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useSession } from 'next-auth/react';
+import type { Meeting } from '@/utils/meetings';
 
 /**
  * The calendar sync from the client's side: a few steps per visit, and
@@ -65,6 +66,25 @@ export function useCalendarStatus(enabled: boolean) {
     queryFn: fetchStatus,
     enabled: enabled && Boolean(userEmail),
     staleTime: 60 * 1000,
+    retry: false,
+  });
+}
+
+/** The meetings ahead, once per visit, shared across the pages that show them. Empty until the calendar is connected. */
+export function useUpcomingMeetings(enabled: boolean) {
+  const { data: session } = useSession();
+  const userEmail = session?.user?.email ?? null;
+  return useQuery({
+    queryKey: ['upcoming-meetings', userEmail],
+    queryFn: async (): Promise<{ connected: boolean; meetings: Meeting[] }> => {
+      const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const response = await fetch(`/api/calendar/upcoming?tz=${encodeURIComponent(timeZone ?? '')}`);
+      if (!response.ok) throw new Error(`Upcoming meetings failed: ${response.status}`);
+      const body = await response.json();
+      return { connected: Boolean(body.connected), meetings: Array.isArray(body.meetings) ? (body.meetings as Meeting[]) : [] };
+    },
+    enabled: enabled && Boolean(userEmail),
+    staleTime: 10 * 60 * 1000,
     retry: false,
   });
 }

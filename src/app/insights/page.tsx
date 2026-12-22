@@ -21,6 +21,7 @@ import IntroSuggestions from '@/components/IntroSuggestions';
 import DigestSettings from '@/components/DigestSettings';
 import HistoryReach from '@/components/HistoryReach';
 import MeetingsCard from '@/components/MeetingsCard';
+import MeetingPrep from '@/components/MeetingPrep';
 import AskNetwork from '@/components/AskNetwork';
 import OnThisDay from '@/components/OnThisDay';
 import RehearsalCard from '@/components/RehearsalCard';
@@ -115,20 +116,23 @@ export default function InsightsPage() {
     else toast.error('Could not snooze them right now');
   };
 
-  // Group members count as priority alongside key-contact tagged contacts.
-  const [groupMembers, setGroupMembers] = useState<string[]>([]);
+  // Group members count as priority alongside key-contact tagged contacts;
+  // the person cards also name the groups someone is in.
+  const [groups, setGroups] = useState<{ name: string; members: string[] }[]>([]);
   useEffect(() => {
     fetch('/api/groups')
       .then(r => (r.ok ? r.json() : { groups: [] }))
-      .then(data => setGroupMembers(
-        (Array.isArray(data.groups) ? data.groups : []).flatMap((g: { members?: string[] }) => g.members ?? [])
+      .then(data => setGroups(
+        (Array.isArray(data.groups) ? data.groups : [])
+          .filter((g: { name?: unknown }) => typeof g.name === 'string')
+          .map((g: { name: string; members?: string[] }) => ({ name: g.name, members: Array.isArray(g.members) ? g.members : [] }))
       ))
       .catch(() => {});
   }, []);
 
   const priorityEmails = useMemo(
-    () => new Set<string>(groupMembers.map(m => m.toLowerCase())),
-    [groupMembers]
+    () => new Set<string>(groups.flatMap(g => g.members).map(m => m.toLowerCase())),
+    [groups]
   );
 
   // The one thing the score points at: the people furthest past their rhythm, with the rail one click away.
@@ -183,6 +187,15 @@ export default function InsightsPage() {
             </ErrorBoundary>
 
             <div className="space-y-8">
+              <ErrorBoundary label="MeetingPrep">
+                <MeetingPrep
+                  contacts={contacts}
+                  priorityEmails={priorityEmails}
+                  groups={groups}
+                  onContactAdded={contact => writeContacts([...contacts.filter(c => c.email.toLowerCase() !== contact.email.toLowerCase()), contact])}
+                  onContactsChanged={writeContacts}
+                />
+              </ErrorBoundary>
               <ErrorBoundary label="ReconnectRail">
                 <div ref={railRef} className="scroll-mt-6" />
                 <ReconnectRail

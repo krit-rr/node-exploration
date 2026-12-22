@@ -66,7 +66,7 @@ export default function DigestSettings({ contacts, priorityEmails }: Props) {
       <div className="min-w-0">
         <p className="font-medium text-[#1E1E3F]">Monday digest</p>
         <p className="text-sm text-gray-500">
-          The going-cold five, one line of context each, in your inbox every Monday.
+          The going-cold five, one line of context each, in your inbox every Monday, and the week&apos;s meetings once your calendar is connected.
           {' '}This week it would say: <span className="italic">{digestSubject(count)}</span>.
           {!subscription.configured && <span className="text-gray-400"> Sending is not configured on this install yet; the preview works.</span>}
         </p>
