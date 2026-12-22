@@ -44,7 +44,7 @@ export function memorySource(contact: Contact): MemorySource {
     .slice(0, MAX_SOURCE_LINES)
     .map(i => {
       const day = String(i.date).slice(0, 10);
-      const who = i.type === 'received' ? 'they wrote' : 'you wrote';
+      const who = i.channel === 'meeting' ? 'you met' : i.type === 'received' ? 'they wrote' : 'you wrote';
       const subject = clean(i.subject ?? '', 200);
       const snippet = clean(i.snippet ?? '', 300);
       return `${day} ${who}: ${subject}${snippet ? ` | ${snippet}` : ''}`;

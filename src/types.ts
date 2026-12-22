@@ -13,10 +13,13 @@ export interface Contact {
   interactions?: {
     date: string;
     channel: 'email' | 'message' | 'call' | 'meeting' | 'other';
+    /** Who started it: the user (a sent email, a meeting they organized) or the contact. */
     type: 'sent' | 'received';
     participants?: string[];
     subject?: string;
     snippet?: string;
+    /** Where a meeting took place, as the calendar had it. */
+    location?: string;
   }[];
   sentDates?: string[];
   velocity?: {

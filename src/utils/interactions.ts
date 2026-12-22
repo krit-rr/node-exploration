@@ -12,12 +12,19 @@ export function textInteractions(contact: Contact): Interaction[] {
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 }
 
-/** Subjects of mail the user sent, newest first, at most n. A received subject is not something the user wrote. */
+/** Subjects of mail the user sent, newest first, at most n. A received subject is not something the user wrote, and a meeting title is not a subject line. */
 export function sentSubjects(contact: Contact, n: number): Interaction[] {
   return [...(contact.interactions ?? [])]
-    .filter(i => i.type !== 'received' && i.subject?.trim())
+    .filter(i => i.type !== 'received' && i.channel !== 'meeting' && i.subject?.trim())
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
     .slice(0, n);
+}
+
+/** The newest meeting on record with this person (from the calendar or a logged touch), if any. */
+export function lastMeeting(contact: Contact): Interaction | undefined {
+  return [...(contact.interactions ?? [])]
+    .filter(i => i.channel === 'meeting' && i.date)
+    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())[0];
 }
 
 /** The newest subject line the user sent, trimmed, if any. */

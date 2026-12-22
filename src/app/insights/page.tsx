@@ -20,6 +20,7 @@ import ReconnectRail from '@/components/ReconnectRail';
 import IntroSuggestions from '@/components/IntroSuggestions';
 import DigestSettings from '@/components/DigestSettings';
 import HistoryReach from '@/components/HistoryReach';
+import MeetingsCard from '@/components/MeetingsCard';
 import AskNetwork from '@/components/AskNetwork';
 import OnThisDay from '@/components/OnThisDay';
 import RehearsalCard from '@/components/RehearsalCard';
@@ -176,6 +177,9 @@ export default function InsightsPage() {
 
             <ErrorBoundary label="HistoryReach">
               <HistoryReach />
+            </ErrorBoundary>
+            <ErrorBoundary label="MeetingsCard">
+              <MeetingsCard />
             </ErrorBoundary>
 
             <div className="space-y-8">
