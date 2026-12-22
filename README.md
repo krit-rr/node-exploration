@@ -7,6 +7,16 @@ A modern professional network management platform that helps you organize and ma
 ### Automatic Contact Import
 Connect your email and instantly import your professional network. Works with Gmail, with Outlook support coming soon.
 
+### Meetings as touches
+Connect your Google or Outlook calendar from the insights page and every meeting
+you have had with someone counts like an email: it feeds the rhythm model, the
+orbit map and the going-cold queue, and people you only ever meet get a contact
+of their own. Node reads event titles, times, places and attendees from the
+last two years, never descriptions. The calendar is a separate, optional consent.
+For Google, enable the Calendar API in the same Google Cloud project as the
+Gmail API and add `calendar.events.readonly` to the consent screen; for
+Microsoft, add the delegated `Calendars.Read` permission to the app registration.
+
 ### Smart Groups
 Automatically organize your contacts based on:
 - Organizations and domains

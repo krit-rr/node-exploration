@@ -5,15 +5,18 @@ import CredentialsProvider from "next-auth/providers/credentials";
 import { JWT } from "next-auth/jwt";
 import { DefaultSession } from "next-auth";
 import { SessionStrategy } from "next-auth";
+import { hasCalendarScope, mailScope, refreshScope } from "@/lib/scopes";
 
 interface CustomSession extends DefaultSession {
   provider?: string;
+  calendar?: boolean;
   error?: 'RefreshTokenError';
 }
 
 interface CustomToken extends JWT {
   accessToken?: string;
   provider?: string;
+  calendar?: boolean;
 }
 
 /**
@@ -23,8 +26,9 @@ interface CustomToken extends JWT {
  */
 async function refreshAccessToken(
   provider: string,
-  refreshToken: string
-): Promise<{ accessToken: string; expiresAt: number; refreshToken?: string }> {
+  refreshToken: string,
+  calendar: boolean
+): Promise<{ accessToken: string; expiresAt: number; refreshToken?: string; scope?: string }> {
   const isGoogle = provider === 'google';
   const url = isGoogle
     ? 'https://oauth2.googleapis.com/token'
@@ -35,9 +39,9 @@ async function refreshAccessToken(
     client_secret: (isGoogle ? googleClientSecret : microsoftClientSecret) ?? '',
     grant_type: 'refresh_token',
     refresh_token: refreshToken,
-    ...(isGoogle
-      ? {}
-      : { scope: 'openid profile email offline_access https://graph.microsoft.com/User.Read https://graph.microsoft.com/Mail.Read' }),
+    // Microsoft wants the scope again on refresh, and a connected calendar
+    // must stay connected: ask for exactly what the user granted.
+    ...(isGoogle ? {} : { scope: refreshScope('microsoft-entra-id', calendar) }),
   });
 
   const response = await fetch(url, {
@@ -54,6 +58,7 @@ async function refreshAccessToken(
     expiresAt: Math.floor(Date.now() / 1000) + (data.expires_in ?? 3600),
     // Providers may rotate the refresh token; keep the old one otherwise.
     refreshToken: data.refresh_token,
+    scope: typeof data.scope === 'string' ? data.scope : undefined,
   };
 }
 
@@ -113,7 +118,7 @@ export const authOptions: NextAuthOptions = {
           prompt: "consent",
           access_type: "offline",
           response_type: "code",
-          scope: "openid email profile https://www.googleapis.com/auth/gmail.readonly"
+          scope: mailScope('google'),
         },
       },
     }),
@@ -124,7 +129,7 @@ export const authOptions: NextAuthOptions = {
       tenantId: "common", // Use 'common' for multi-tenant support
       authorization: {
         params: {
-          scope: "openid profile email offline_access https://graph.microsoft.com/User.Read https://graph.microsoft.com/Mail.Read",
+          scope: mailScope('microsoft-entra-id'),
           response_type: "code",
           prompt: "consent"
         }
@@ -151,12 +156,17 @@ export const authOptions: NextAuthOptions = {
         if (account.provider === 'demo-login') {
           return { ...token, provider: 'demo', error: undefined };
         }
+        // The granted scopes say whether the calendar is connected. The
+        // calendar is asked for in a second consent, which lands here too.
+        const scope = typeof account.scope === 'string' ? account.scope : undefined;
         return {
           ...token,
           accessToken: account.access_token,
           refreshToken: account.refresh_token ?? token.refreshToken,
           expiresAt: account.expires_at,
           provider: account.provider,
+          scope,
+          calendar: hasCalendarScope(account.provider, scope),
           error: undefined,
         };
       }
@@ -171,12 +181,17 @@ export const authOptions: NextAuthOptions = {
       }
 
       try {
-        const refreshed = await refreshAccessToken(token.provider ?? '', token.refreshToken);
+        const refreshed = await refreshAccessToken(token.provider ?? '', token.refreshToken, Boolean(token.calendar));
+        // A refresh can come back with fewer scopes than were granted (the
+        // user revoked the calendar in their account): believe the refresh.
+        const scope = refreshed.scope ?? token.scope;
         return {
           ...token,
           accessToken: refreshed.accessToken,
           expiresAt: refreshed.expiresAt,
           refreshToken: refreshed.refreshToken ?? token.refreshToken,
+          scope,
+          calendar: refreshed.scope ? hasCalendarScope(token.provider, refreshed.scope) : token.calendar,
           error: undefined,
         };
       } catch (error) {
@@ -189,6 +204,7 @@ export const authOptions: NextAuthOptions = {
       // cookie: exposing it here would hand a Gmail/Graph bearer token to any
       // script running in the page. Server code reads it via getToken().
       session.provider = token.provider;
+      session.calendar = Boolean(token.calendar);
       session.error = token.error;
       return session;
     },

@@ -126,6 +126,41 @@ addContact({
 // One contact with a custom field for the custom-column demo
 rows[0].custom_fields = [{ id: 'custom_where_we_met', label: 'Where we met', value: 'SF Climate Summit' }];
 
+// Meetings, as the calendar sync would merge them: one interaction per
+// person per meeting, the user's own invitations as sent and other
+// people's as received, the other attendees as participants, the place
+// kept. So the rhythm, the orbit map and the detail show meetings without
+// a connected calendar.
+const MEETINGS = [
+  { title: 'Pilot kickoff', daysAgo: 12, mine: true, location: 'Lumenworks, 500 Howard St, San Francisco',
+    people: ['ava.chen@lumenworks.io', 'marcus.webb@lumenworks.io', 'priya.nair@lumenworks.io'] },
+  { title: 'Weekly pilot sync', daysAgo: 5, mine: false, location: 'Google Meet',
+    people: ['ava.chen@lumenworks.io', 'marcus.webb@lumenworks.io'] },
+  { title: 'Partner meeting', daysAgo: 33, mine: false, location: 'Hartley Capital, Palo Alto',
+    people: ['claire.hartley@hartleycapital.com', 'sam.oduya@hartleycapital.com'] },
+  { title: 'Coffee', daysAgo: 70, mine: true, location: 'Blue Bottle, Berlin Mitte',
+    people: ['omar.haddad@kitefield.ai'] },
+  { title: 'Data pipeline review', daysAgo: 48, mine: false, location: 'Northbeam office, London',
+    people: ['jordan.lee@northbeam.co', 'sofia.marino@northbeam.co', 'dev.patel@northbeam.co'] },
+];
+for (const meeting of MEETINGS) {
+  for (const email of meeting.people) {
+    const row = rows.find(r => r.email === email);
+    if (!row) continue;
+    const date = iso(meeting.daysAgo);
+    row.interactions.push({
+      date,
+      channel: 'meeting',
+      type: meeting.mine ? 'sent' : 'received',
+      subject: meeting.title,
+      participants: meeting.people.filter(p => p !== email),
+      location: meeting.location,
+    });
+    row.interactions.sort((a, b) => new Date(b.date) - new Date(a.date));
+    if (new Date(date) > new Date(row.last_contacted)) row.last_contacted = date;
+  }
+}
+
 // Memory: what the model would read out of the mail for two contacts, so
 // the rail's "You promised" line and the detail's memory section show
 // without an OpenAI call. Real accounts read theirs on demand.

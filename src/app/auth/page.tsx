@@ -352,8 +352,9 @@ export default function Auth() {
                 <div className="bg-[#F4F4FF] p-3 rounded-lg text-sm font-mono overflow-x-auto">
                   <div><span className="text-purple-600">gmail.readonly</span> - Read-only access to basic email headers (From, To, Cc, Bcc, Date)</div>
                   <div><span className="text-purple-600">userinfo.email</span> - Verify your Google account identity only</div>
+                  <div><span className="text-purple-600">calendar.events.readonly</span> - Only if you later connect your calendar: event titles, times, places and attendees, never descriptions</div>
                 </div>
-                <p className="text-xs text-gray-500 mt-1 italic">These are the minimal permissions required to build your network map.</p>
+                <p className="text-xs text-gray-500 mt-1 italic">These are the minimal permissions required to build your network map. The calendar is asked for separately, and only when you choose to connect it.</p>
               </div>
 
               <div className="border-t border-[#1E1E3F]/10 pt-3">

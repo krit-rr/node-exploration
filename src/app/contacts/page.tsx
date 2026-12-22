@@ -21,6 +21,7 @@ import { IconName } from '@/components/ui/icons/Icon';
 import React from 'react';
 import DomainStats from '@/components/DomainStats';
 import { useContacts, syncContacts, getContactsStorageKey, persistContacts, type ContactsData } from '@/hooks/useContacts';
+import { CALENDAR_PAGES_PER_VISIT, syncCalendarPages } from '@/hooks/useCalendar';
 
 /** Pages of older mail read per visit; a page is a hundred sent emails. */
 const BACKFILL_PAGES_PER_VISIT = 3;
@@ -493,8 +494,11 @@ function ContactsContent() {
   // hundred sent emails, so the rhythm model, the orbit replay and circles
   // start thin; each visit walks a little further back and merges what it
   // finds, and the list on screen refreshes once at the end.
+  // The calendar walks the same way, once it is connected: the last week
+  // re-read, then one more month of the past, so meetings are touches too.
   const backfillRef = useRef<string | null>(null);
   const hasContacts = contacts.length > 0;
+  const calendarConnected = Boolean(session?.calendar);
   useEffect(() => {
     const email = session?.user?.email;
     if (!email || !hasContacts || backfillRef.current === email) return;
@@ -510,12 +514,16 @@ function ContactsContent() {
         merged += Number(body.messages) || 0;
         if (body.done) break;
       }
+      if (calendarConnected && !cancelled) {
+        const calendar = await syncCalendarPages(CALENDAR_PAGES_PER_VISIT, () => cancelled);
+        merged += calendar.meetings;
+      }
       if (merged > 0 && !cancelled) {
         queryClient.invalidateQueries({ queryKey: ['sentRecipients', email], refetchType: 'active' });
       }
     })();
     return () => { cancelled = true; };
-  }, [session?.user?.email, hasContacts, queryClient]);
+  }, [session?.user?.email, hasContacts, calendarConnected, queryClient]);
 
   // Fire out-of-band enrichment for stored contacts missing a company, then
   // refetch so the new company/industry values appear. Guarded so one page

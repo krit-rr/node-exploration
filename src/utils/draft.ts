@@ -1,5 +1,5 @@
 import type { Contact } from '@/types';
-import { lastSubject, sentSubjects } from '@/utils/interactions';
+import { lastMeeting, lastSubject, sentSubjects } from '@/utils/interactions';
 
 /**
  * The one-tap reconnect draft, the part that needs no model: the facts on
@@ -96,6 +96,10 @@ export function draftFacts(ctx: DraftContext): string[] {
   facts.push(silenceFact(ctx));
   const subjects = sentSubjects(contact, 5).map(i => `${String(i.date).slice(0, 10)}: ${cleanLine(i.subject ?? '', 120)}`);
   if (subjects.length) facts.push(`Recent subject lines you sent:\n${subjects.join('\n')}`);
+  const met = lastMeeting(contact);
+  if (met?.subject?.trim()) {
+    facts.push(`You last met (${String(met.date).slice(0, 10)}): ${cleanLine(met.subject, 120)}${met.location ? `, at ${cleanLine(met.location, 80)}` : ''}`);
+  }
   if (contact.notes?.trim()) facts.push(`Your notes: ${cleanLine(contact.notes, 400)}`);
   if (contact.memory?.summary) facts.push(`Summary from your emails: ${cleanLine(contact.memory.summary, 240)}`);
   for (const loop of contact.memory?.openLoops ?? []) {
@@ -117,6 +121,12 @@ export function draftFromTemplate(ctx: DraftContext, reason: 'no-model' | 'model
   const change = contact.memory?.changes[0];
   const subject = lastSubject(contact);
   const met = contact.metAt ? cleanLine(contact.metAt, 80) : '';
+  // A meeting newer than the last email is the better thing to name.
+  const lastSent = sentSubjects(contact, 1)[0];
+  const meeting = lastMeeting(contact);
+  const meetingTitle = meeting?.subject?.trim() && (!lastSent || new Date(meeting.date) >= new Date(lastSent.date))
+    ? cleanLine(meeting.subject, 80)
+    : '';
 
   let opener: string;
   if (loop?.who === 'you') {
@@ -125,6 +135,8 @@ export function draftFromTemplate(ctx: DraftContext, reason: 'no-model' | 'model
     opener = `You mentioned you would ${cleanLine(loop.text, 140)}. No rush at all, I just wanted to check whether that is still on your plate.`;
   } else if (change) {
     opener = `I saw that ${secondPerson(cleanLine(change.text, 120))}, and did not want to let it pass without saying hello.`;
+  } else if (meetingTitle) {
+    opener = `It has been ${since} since we met for "${meetingTitle}", and I did not want to let it go longer.`;
   } else if (subject) {
     opener = `It has been ${since} since we last traded notes about "${cleanLine(subject, 80)}", and I did not want to let it go longer.`;
   } else if (ctx.neverTouched && met) {
