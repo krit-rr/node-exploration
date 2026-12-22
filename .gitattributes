@@ -1,0 +1,2 @@
+# Generated from GeoNames by scripts/build-gazetteer.py; half a megabyte of city rows.
+src/lib/places/cities.json linguist-generated=true -diff

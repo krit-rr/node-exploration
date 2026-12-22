@@ -3,8 +3,9 @@ import { getToken } from 'next-auth/jwt';
 import { rateLimit } from '@/lib/rateLimit';
 import { calendarClient, CalendarAccessError } from '@/lib/calendar-client';
 import { saveCalendarSnapshot } from '@/lib/calendarStore';
-import { upcomingMeetings, upcomingWindow, type MeetingProvider } from '@/utils/meetings';
+import { tripWindow, upcomingMeetings, type MeetingProvider } from '@/utils/meetings';
 import { safeTimeZone } from '@/utils/meetingPrep';
+import { tripsFromEvents } from '@/lib/places/recognize';
 
 /**
  * GET /api/calendar/upcoming: the meetings of the next two weeks (and the
@@ -12,7 +13,9 @@ import { safeTimeZone } from '@/utils/meetingPrep';
  * the client can lay a person card beside every attendee. The result is
  * also kept as the owner's snapshot, which the Monday digest reads since
  * it has no provider token of its own. `?tz=` is the reader's time zone,
- * kept with the snapshot for the digest's clock.
+ * kept with the snapshot for the digest's clock. The read goes further
+ * ahead than the meetings shown, so trips (an all-day "Berlin", a meeting
+ * with an address) are known weeks out.
  */
 export async function GET(request: NextRequest) {
   const token = await getToken({ req: request });
@@ -20,7 +23,7 @@ export async function GET(request: NextRequest) {
   if (!token?.email) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const provider = token.provider;
   if ((provider !== 'google' && provider !== 'microsoft-entra-id') || !token.calendar || !token.accessToken) {
-    return NextResponse.json({ connected: false, meetings: [] });
+    return NextResponse.json({ connected: false, meetings: [], trips: [] });
   }
   const owner = token.email.toLowerCase();
 
@@ -34,8 +37,9 @@ export async function GET(request: NextRequest) {
 
   try {
     const now = Date.now();
-    const events = await calendarClient(provider as MeetingProvider, token.accessToken).events(upcomingWindow(now));
+    const events = await calendarClient(provider as MeetingProvider, token.accessToken).events(tripWindow(now));
     const meetings = upcomingMeetings(events, { userEmail: owner, now });
+    const trips = tripsFromEvents(events);
     const timeZone = safeTimeZone(request.nextUrl.searchParams.get('tz')) ?? null;
     let persisted = false;
     try {
@@ -44,12 +48,12 @@ export async function GET(request: NextRequest) {
       // The page has its meetings either way; only the digest loses them.
       console.error('Could not save the calendar snapshot:', error);
     }
-    const response = NextResponse.json({ connected: true, meetings, persisted });
+    const response = NextResponse.json({ connected: true, meetings, trips, persisted });
     response.headers.set('Cache-Control', 'private, no-store');
     return response;
   } catch (error) {
     if (error instanceof CalendarAccessError) {
-      return NextResponse.json({ connected: false, meetings: [], reason: error.kind });
+      return NextResponse.json({ connected: false, meetings: [], trips: [], reason: error.kind });
     }
     console.error('Upcoming meetings failed:', error);
     return NextResponse.json({ error: 'Failed to read the calendar' }, { status: 500 });
