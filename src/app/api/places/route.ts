@@ -12,6 +12,7 @@ const MAX_FIELD_CHARS = 200;
 const MAX_MEETINGS = 12;
 const MAX_NOTES_CHARS = 600;
 const MAX_QUERY_CHARS = 60;
+const MAX_TIME_CHARS = 40;
 
 /**
  * Places, read on the server because the gazetteer is half a megabyte.
@@ -69,6 +70,7 @@ export async function POST(request: Request) {
         fields: strings(v.fields, MAX_FIELDS, MAX_FIELD_CHARS),
         metAt: text(v.metAt, MAX_FIELD_CHARS),
         meetings: strings(v.meetings, MAX_MEETINGS, MAX_FIELD_CHARS),
+        meetingTimes: strings(v.meetingTimes, MAX_MEETINGS, MAX_TIME_CHARS),
         notes: text(v.notes, MAX_NOTES_CHARS),
       };
     }

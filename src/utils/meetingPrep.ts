@@ -170,7 +170,8 @@ export function prepareMeetings(
   });
 }
 
-function startOfDay(t: number, timeZone?: string): string {
+/** The calendar day of a moment, YYYY-MM-DD, in the given zone (else the runtime's). */
+export function dayOf(t: number, timeZone?: string): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(t));
 }
 
@@ -194,9 +195,9 @@ export function meetingWhen(meeting: Meeting, now = Date.now(), timeZone?: strin
   const zone = safeTimeZone(timeZone);
   const start = new Date(meeting.start).getTime();
   if (Number.isNaN(start)) return '';
-  const day = startOfDay(start, zone);
-  const today = startOfDay(now, zone);
-  const tomorrow = startOfDay(now + 24 * 60 * 60 * 1000, zone);
+  const day = dayOf(start, zone);
+  const today = dayOf(now, zone);
+  const tomorrow = dayOf(now + 24 * 60 * 60 * 1000, zone);
   const dayText = day === today
     ? 'Today'
     : day === tomorrow
