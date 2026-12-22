@@ -5,7 +5,7 @@ import { useSession } from 'next-auth/react';
 import toast from 'react-hot-toast';
 import type { Contact } from '@/types';
 import { useUpcomingMeetings } from '@/hooks/useCalendar';
-import { meetingWhen, prepareMeetings, type GroupLike, type PreparedMeeting, type PreparedPerson } from '@/utils/meetingPrep';
+import { dayOf, meetingWhen, prepareMeetings, type GroupLike, type PreparedMeeting, type PreparedPerson } from '@/utils/meetingPrep';
 import { firstName } from '@/utils/draft';
 
 const SHOW = 4;
@@ -189,7 +189,8 @@ function AfterNote({ item, contacts, onSaved }: { item: PreparedMeeting; contact
     const text = note.trim().slice(0, MAX_NOTE);
     if (!text || saving) return;
     setSaving(true);
-    const day = new Date(item.meeting.start).toISOString().slice(0, 10);
+    // The reader's own calendar day: an evening meeting is not tomorrow's.
+    const day = dayOf(new Date(item.meeting.start).getTime());
     const line = `${day}, ${item.meeting.title}: ${text}`;
     const results = await Promise.allSettled(
       known.map(async person => {
