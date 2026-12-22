@@ -33,6 +33,12 @@ the calendar connected, trips are read from it: an all-day "Berlin", a
 meeting with an address, "Lunch in Austin". City names and coordinates come
 from [GeoNames](https://www.geonames.org) (CC BY 4.0), kept on the server.
 
+### Where you know people, on a map
+The organize view draws the cities where you know people, one dot per
+metro sized by how many, on a world outline. Tap a dot for the people there
+and make them a group. The outline comes from Natural Earth via
+[world-atlas](https://github.com/topojson/world-atlas).
+
 ### Smart Groups
 Automatically organize your contacts based on:
 - Organizations and domains

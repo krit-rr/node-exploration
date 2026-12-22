@@ -7,6 +7,7 @@ import TimeframeSelector from '@/components/insights/TimeframeSelector';
 import RelationshipTimeline from '@/components/insights/RelationshipTimeline';
 import SmartInsights from '@/components/insights/SmartInsights';
 import WhereAndWhen from '@/components/insights/WhereAndWhen';
+import PlacesMap from '@/components/insights/PlacesMap';
 import { persistContacts, useContacts, type ContactsData } from '@/hooks/useContacts';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSession } from 'next-auth/react';
@@ -244,6 +245,7 @@ export default function InsightsPage() {
               <ErrorBoundary label={currentView === 'organize' ? 'SmartInsights' : 'RelationshipTimeline'}>
                 {currentView === 'organize' ? (
                   <div className="space-y-8">
+                    <PlacesMap contacts={contacts} onGroupCreate={createGroupFromInsight} />
                     <WhereAndWhen contacts={contacts} onGroupCreate={createGroupFromInsight} />
                     <SmartInsights
                       contacts={contacts}
