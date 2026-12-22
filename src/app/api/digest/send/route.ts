@@ -4,6 +4,7 @@ import { listContacts } from '@/lib/contactsStore';
 import { listGroups } from '@/lib/groupsStore';
 import { buildDigest, sendDigestEmail } from '@/lib/digest';
 import { listDigestSubscribers, markDigestSent, type DigestSubscriber } from '@/lib/digestStore';
+import { getCalendarSnapshot } from '@/lib/calendarStore';
 
 /** Vercel's longest function budget on every plan; the run stays inside it by mailing three owners at a time. */
 export const maxDuration = 60;
@@ -46,9 +47,20 @@ async function run(request: Request) {
         return;
       }
       try {
-        const [stored, groups] = await Promise.all([listContacts(owner), listGroups(owner)]);
+        const [stored, groups, calendar] = await Promise.all([
+          listContacts(owner),
+          listGroups(owner),
+          // The week's meetings are a bonus line; a failed read must not cost the digest.
+          getCalendarSnapshot(owner).catch(() => ({ available: false, snapshot: null })),
+        ]);
         const priorityEmails = new Set(groups.groups.flatMap((g) => g.members.map((m) => m.toLowerCase())));
-        const digest = buildDigest({ contacts: stored.contacts, priorityEmails, appUrl });
+        const digest = buildDigest({
+          contacts: stored.contacts,
+          priorityEmails,
+          appUrl,
+          meetings: calendar.snapshot?.meetings ?? [],
+          timeZone: calendar.snapshot?.timeZone ?? null,
+        });
         if (digest.count === 0) {
           counts.skipped++;
           return;

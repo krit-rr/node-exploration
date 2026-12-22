@@ -5,6 +5,7 @@ import { listContacts } from '@/lib/contactsStore';
 import { listGroups } from '@/lib/groupsStore';
 import { buildDigest } from '@/lib/digest';
 import { getDigestSubscription, setDigestSubscription } from '@/lib/digestStore';
+import { getCalendarSnapshot } from '@/lib/calendarStore';
 import { rateLimit } from '@/lib/rateLimit';
 
 /**
@@ -28,7 +29,11 @@ export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     if (searchParams.get('format') === 'html') {
-      const [stored, groups] = await Promise.all([listContacts(owner), listGroups(owner)]);
+      const [stored, groups, calendar] = await Promise.all([
+        listContacts(owner),
+        listGroups(owner),
+        getCalendarSnapshot(owner).catch(() => ({ available: false, snapshot: null })),
+      ]);
       if (!stored.available) {
         return new Response('The digest is built from stored contacts; the contacts table is not set up yet.', {
           status: 503,
@@ -41,6 +46,8 @@ export async function GET(request: Request) {
         priorityEmails,
         userName: session.user.name,
         appUrl: process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL,
+        meetings: calendar.snapshot?.meetings ?? [],
+        timeZone: calendar.snapshot?.timeZone ?? null,
       });
       return new Response(digest.html, {
         headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store' },

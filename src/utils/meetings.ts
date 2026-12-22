@@ -50,13 +50,14 @@ export interface MeetingPerson {
   name?: string;
 }
 
-/** A meeting that counts: ended, with one to twelve other people. */
+/** A meeting that counts: with one to twelve other people. The sync keeps only ended ones; the prep view keeps the coming ones. */
 export interface Meeting {
   id: string;
   seriesId?: string;
   title: string;
   start: string;
   end: string;
+  allDay?: boolean;
   location?: string;
   organizedByMe: boolean;
   people: MeetingPerson[];
@@ -72,6 +73,12 @@ export const CALENDAR_PAGE_DAYS = 30;
 export const CALENDAR_HORIZON_DAYS = 730;
 /** A standing weekly with one person must not crowd their emails out of the fifty interactions a row keeps. */
 export const MAX_MEETINGS_PER_PERSON_PER_PAGE = 6;
+/** How far ahead the prep view looks. */
+export const UPCOMING_DAYS = 14;
+/** A meeting that ended this recently is still shown, so a note can be typed while it is fresh. */
+export const JUST_ENDED_HOURS = 24;
+/** Meetings the prep view keeps, soonest first. */
+export const MAX_UPCOMING = 20;
 /** Of a recurring series, one instance per week counts; a daily standup is one rhythm, not five touches. */
 export const SERIES_THINNING_DAYS = 6;
 
@@ -117,6 +124,27 @@ export function meetingPeople(event: CalendarEvent, userEmail: string): MeetingP
  * one to twelve other people. Instances of a recurring series are thinned
  * to one a week. Newest first.
  */
+/** One event as a meeting, or null when it is not one: cancelled, declined, not an ordinary event, nobody or a crowd. */
+export function asMeeting(event: CalendarEvent, userEmail: string): Meeting | null {
+  if (event.cancelled || event.kind !== 'default' || event.myResponse === 'declined') return null;
+  const start = time(event.start);
+  const end = time(event.end);
+  if (Number.isNaN(start) || Number.isNaN(end)) return null;
+  const people = meetingPeople(event, userEmail);
+  if (people.length === 0 || people.length > MAX_MEETING_PEOPLE) return null;
+  return {
+    id: event.id,
+    ...(event.seriesId ? { seriesId: event.seriesId } : {}),
+    title: clip(event.title) ?? 'Meeting',
+    start: new Date(start).toISOString(),
+    end: new Date(end).toISOString(),
+    ...(event.allDay ? { allDay: true } : {}),
+    ...(clip(event.location) ? { location: clip(event.location) } : {}),
+    organizedByMe: event.organizedByMe,
+    people,
+  };
+}
+
 export function meetingsFromEvents(
   events: CalendarEvent[],
   { userEmail, now = Date.now() }: { userEmail: string; now?: number }
@@ -126,22 +154,9 @@ export function meetingsFromEvents(
   for (const event of events) {
     if (seen.has(event.id)) continue;
     seen.add(event.id);
-    if (event.cancelled || event.kind !== 'default' || event.myResponse === 'declined') continue;
-    const start = time(event.start);
-    const end = time(event.end);
-    if (Number.isNaN(start) || Number.isNaN(end) || end > now) continue;
-    const people = meetingPeople(event, userEmail);
-    if (people.length === 0 || people.length > MAX_MEETING_PEOPLE) continue;
-    candidates.push({
-      id: event.id,
-      ...(event.seriesId ? { seriesId: event.seriesId } : {}),
-      title: clip(event.title) ?? 'Meeting',
-      start: new Date(start).toISOString(),
-      end: new Date(end).toISOString(),
-      ...(clip(event.location) ? { location: clip(event.location) } : {}),
-      organizedByMe: event.organizedByMe,
-      people,
-    });
+    const meeting = asMeeting(event, userEmail);
+    if (!meeting || time(meeting.end) > now) continue;
+    candidates.push(meeting);
   }
 
   candidates.sort((a, b) => time(a.start) - time(b.start));
@@ -195,6 +210,35 @@ export function contactsFromMeetings(meetings: Meeting[], provider: MeetingProvi
     interactions,
     provider,
   }));
+}
+
+/**
+ * The meetings ahead, for the prep view: the same rules as the sync, but
+ * nothing thinned and nothing dropped for being in the future. Includes
+ * meetings that ended within the last day, so a note can still be typed
+ * while it is fresh. Soonest first, capped.
+ */
+export function upcomingMeetings(
+  events: CalendarEvent[],
+  { userEmail, now = Date.now(), limit = MAX_UPCOMING }: { userEmail: string; now?: number; limit?: number }
+): Meeting[] {
+  const seen = new Set<string>();
+  const meetings: Meeting[] = [];
+  const floor = now - JUST_ENDED_HOURS * 60 * 60 * 1000;
+  const ceiling = now + UPCOMING_DAYS * DAY_MS;
+  for (const event of events) {
+    if (seen.has(event.id)) continue;
+    seen.add(event.id);
+    const meeting = asMeeting(event, userEmail);
+    if (!meeting || time(meeting.end) < floor || time(meeting.start) > ceiling) continue;
+    meetings.push(meeting);
+  }
+  return meetings.sort((a, b) => time(a.start) - time(b.start)).slice(0, limit);
+}
+
+/** The window the prep view reads: the last day and the next two weeks. */
+export function upcomingWindow(now = Date.now()): { from: number; to: number } {
+  return { from: now - JUST_ENDED_HOURS * 60 * 60 * 1000, to: now + UPCOMING_DAYS * DAY_MS };
 }
 
 /** The window every visit re-reads: the last week, so a meeting is a touch by the next morning. */

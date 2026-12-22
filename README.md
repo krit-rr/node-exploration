@@ -17,6 +17,14 @@ For Google, enable the Calendar API in the same Google Cloud project as the
 Gmail API and add `calendar.events.readonly` to the consent screen; for
 Microsoft, add the delegated `Calendars.Read` permission to the app registration.
 
+### Before your next meeting
+With the calendar connected, the insights page shows the next two weeks of
+meetings with a card for everyone on each invite: where you met, who
+introduced them, their rhythm, the last thing you traded, what they promised,
+your note. Strangers on an invite are added in one tap, and a meeting that
+just ended takes a one-line note onto everyone who was there. The Monday
+digest lists the week's meetings too.
+
 ### Smart Groups
 Automatically organize your contacts based on:
 - Organizations and domains
